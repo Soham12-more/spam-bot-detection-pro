@@ -13,6 +13,7 @@
     <string name="google_app_id" translatable="false">1:1079497155473:android:25ad9815829ec157e67030</string>
     <string name="google_crash_reporting_api_key" translatable="false">AIzaSyAUQszr5Hf0SXIgiAjGLu07xQkE1YnLpfM</string>
     <string name="google_storage_bucket" translatable="false">instagram-project-272.firebasestorage.app</string>
+    <string name="hello_blank_fragment">Hello blank fragment</string>
     <string name="project_id" translatable="false">instagram-project-272</string>
     <style name="Theme.InstagramClone" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
         

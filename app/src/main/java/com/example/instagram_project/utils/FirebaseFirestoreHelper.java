@@ -3,6 +3,9 @@ package com.example.instagram_project.utils;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.Transaction;
+
 
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnFailureListener;
@@ -11,6 +14,7 @@ import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
@@ -280,66 +284,53 @@ public class FirebaseFirestoreHelper {
     }
 
     // Comment operations
+
+
+    // This is the new addComment method
+    // This is the new addComment method
+    // Replace the old addComment method with this one in FirebaseFirestoreHelper.java
+    // Replace the entire old addComment method with this one in FirebaseFirestoreHelper.java
     public void addComment(String postId, String userId, String username, String text, FirestoreCallback callback) {
         String commentId = db.collection("comments").document().getId();
         Comment comment = new Comment(commentId, postId, userId, username, text);
-        
-        db.collection("comments").document(commentId)
-                .set(comment)
-                .addOnSuccessListener(new OnSuccessListener<Void>() {
-                    @Override
-                    public void onSuccess(Void aVoid) {
-                        // Update post comments count
-                        updatePostComments(postId, comment, callback);
-                    }
-                })
-                .addOnFailureListener(new OnFailureListener() {
-                    @Override
-                    public void onFailure(@NonNull Exception e) {
-                        callback.onFailure(e.getMessage());
-                    }
-                });
-    }
 
-    private void updatePostComments(String postId, Comment comment, FirestoreCallback callback) {
-        db.collection("posts").document(postId)
-                .get()
-                .addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                    @Override
-                    public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                        if (task.isSuccessful()) {
-                            DocumentSnapshot document = task.getResult();
-                            if (document.exists()) {
-                                Post post = document.toObject(Post.class);
-                                if (post != null) {
-                                    List<Comment> comments = post.getComments();
-                                    if (comments == null) {
-                                        comments = new ArrayList<>();
-                                    }
-                                    comments.add(comment);
-                                    post.setComments(comments);
-                                    
-                                    db.collection("posts").document(postId)
-                                            .set(post)
-                                            .addOnSuccessListener(new OnSuccessListener<Void>() {
-                                                @Override
-                                                public void onSuccess(Void aVoid) {
-                                                    callback.onSuccess();
-                                                }
-                                            })
-                                            .addOnFailureListener(new OnFailureListener() {
-                                                @Override
-                                                public void onFailure(@NonNull Exception e) {
-                                                    callback.onFailure(e.getMessage());
-                                                }
-                                            });
-                                }
-                            }
-                        }
-                    }
-                });
-    }
+        // Get a reference to the post document
+        DocumentReference postRef = db.collection("posts").document(postId);
 
+        db.runTransaction(transaction -> {
+            // 1. Get the current post snapshot
+            DocumentSnapshot postSnapshot = transaction.get(postRef);
+
+            // 2. Get the current comments count
+            long currentCount = 0;
+            if (postSnapshot.exists() && postSnapshot.contains("commentsCount")) {
+                Long count = postSnapshot.getLong("commentsCount");
+                if (count != null) {
+                    currentCount = count;
+                }
+            } else if (!postSnapshot.exists()) {
+                // Throw an exception if the post doesn't exist to stop the transaction
+                throw new FirebaseFirestoreException("Post not found", FirebaseFirestoreException.Code.NOT_FOUND);
+            }
+            // If commentsCount field doesn't exist yet, it stays 0, which is fine
+
+            // 3. Update the count in the transaction
+            transaction.update(postRef, "commentsCount", currentCount + 1);
+
+            // 4. Create the new comment document in the transaction
+            DocumentReference commentRef = db.collection("comments").document(commentId);
+            transaction.set(commentRef, comment);
+
+            // Transaction requires a return value (can be null)
+            return null;
+        }).addOnSuccessListener(aVoid -> {
+            // Transaction succeeded, call the onSuccess callback
+            callback.onSuccess();
+        }).addOnFailureListener(e -> {
+            // Transaction failed, call the onFailure callback
+            callback.onFailure(e.getMessage());
+        });
+    }
     public void getPostComments(String postId, FirestoreListCallback<Comment> callback) {
         db.collection("comments")
                 .whereEqualTo("postId", postId)

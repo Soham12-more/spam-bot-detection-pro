@@ -1,15 +1,18 @@
 package com.example.instagram_project.adapters;
 
-import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.style.StyleSpan;
 import android.text.format.DateUtils;
+import android.view.GestureDetector;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,12 +20,11 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.example.instagram_project.CommentsActivity;
 import com.example.instagram_project.R;
-import com.example.instagram_project.models.Comment;
 import com.example.instagram_project.models.Post;
 import com.example.instagram_project.utils.FirebaseAuthHelper;
 import com.example.instagram_project.utils.FirebaseFirestoreHelper;
-import com.example.instagram_project.utils.SpamDetectionHelper;
 
 import java.util.List;
 
@@ -59,199 +61,175 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     }
 
     class PostViewHolder extends RecyclerView.ViewHolder {
-        private TextView tvUsername, tvCaption, tvLikesCount, tvCommentsCount, tvTimeAgo;
-        private ImageView ivPostImage, ivLike, ivComment;
-        private Button btnLike, btnComment;
+        // Updated Views
+        private TextView tvUsername, tvCaption, tvLikesCount, tvTimeAgo, tvViewAllComments;
+        private ImageView ivPostImage, ivLike, ivComment, ivUserProfile;
 
         public PostViewHolder(@NonNull View itemView) {
             super(itemView);
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvCaption = itemView.findViewById(R.id.tvCaption);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
-            tvCommentsCount = itemView.findViewById(R.id.tvCommentsCount);
+            tvViewAllComments = itemView.findViewById(R.id.tvViewAllComments);
             tvTimeAgo = itemView.findViewById(R.id.tvTimeAgo);
             ivPostImage = itemView.findViewById(R.id.ivPostImage);
             ivLike = itemView.findViewById(R.id.ivLike);
             ivComment = itemView.findViewById(R.id.ivComment);
-            btnLike = itemView.findViewById(R.id.btnLike);
-            btnComment = itemView.findViewById(R.id.btnComment);
+            ivUserProfile = itemView.findViewById(R.id.ivUserProfile);
         }
 
         public void bind(Post post) {
+            // Set Username
             tvUsername.setText(post.getUsername());
-            tvCaption.setText(post.getCaption());
+
+            // Set Caption (with username bolded, like Instagram)
+            String username = post.getUsername();
+            String caption = post.getCaption();
+            SpannableString content = new SpannableString(username + " " + caption);
+            content.setSpan(new StyleSpan(Typeface.BOLD), 0, username.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            tvCaption.setText(content);
+
+            // Set Likes Count
             tvLikesCount.setText(post.getLikesCount() + " likes");
-            tvCommentsCount.setText(post.getCommentsCount() + " comments");
-            
-            // Set time ago
+
+            // Set Comments Count Text
+            tvViewAllComments.setText("View all " + post.getCommentsCount() + " comments");
+
+            // Set Time Ago
             if (post.getCreatedAt() != null) {
                 CharSequence timeAgo = DateUtils.getRelativeTimeSpanString(
-                    post.getCreatedAt().getTime(),
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS
+                        post.getCreatedAt().getTime(),
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS
                 );
                 tvTimeAgo.setText(timeAgo);
             }
 
-            // Load post image
+            // Load Post Image
             if (post.getImageUrl() != null && !post.getImageUrl().isEmpty()) {
                 Glide.with(context)
-                    .load(post.getImageUrl())
-                    .placeholder(R.drawable.ic_placeholder)
-                    .into(ivPostImage);
+                        .load(post.getImageUrl())
+                        .placeholder(R.drawable.ic_placeholder)
+                        .into(ivPostImage);
             }
 
-            // Check if current user liked this post
+            // TODO: Load User Profile Image (if available)
+            // Glide.with(context).load(post.getUserProfileImageUrl()).into(ivUserProfile);
+
+
+            // --- LIKE LOGIC ---
             String currentUserId = authHelper.getCurrentUser().getUid();
+
+            // Check initial like status
             firestoreHelper.checkIfUserLikedPost(post.getPostId(), currentUserId, new FirebaseFirestoreHelper.FirestoreDataCallback<Boolean>() {
                 @Override
                 public void onSuccess(Boolean isLiked) {
                     if (isLiked) {
                         ivLike.setImageResource(R.drawable.ic_like_filled);
-                        btnLike.setText("Unlike");
                     } else {
                         ivLike.setImageResource(R.drawable.ic_like_empty);
-                        btnLike.setText("Like");
                     }
                 }
-
                 @Override
                 public void onFailure(String error) {
-                    // Default to not liked
                     ivLike.setImageResource(R.drawable.ic_like_empty);
-                    btnLike.setText("Like");
                 }
             });
 
-            // Set click listeners
-            btnLike.setOnClickListener(v -> {
-                String userId = authHelper.getCurrentUser().getUid();
-                String username = authHelper.getCurrentUser().getEmail();
-                
-                firestoreHelper.checkIfUserLikedPost(post.getPostId(), userId, new FirebaseFirestoreHelper.FirestoreDataCallback<Boolean>() {
-                    @Override
-                    public void onSuccess(Boolean isLiked) {
-                        if (isLiked) {
-                            // Unlike the post
-                            firestoreHelper.unlikePost(post.getPostId(), userId, new FirebaseFirestoreHelper.FirestoreCallback() {
-                                @Override
-                                public void onSuccess() {
-                                    Toast.makeText(context, "Post unliked", Toast.LENGTH_SHORT).show();
-                                    // Update UI
-                                    ivLike.setImageResource(R.drawable.ic_like_empty);
-                                    btnLike.setText("Like");
-                                    // Update likes count
-                                    int currentLikes = post.getLikesCount();
-                                    tvLikesCount.setText((currentLikes - 1) + " likes");
-                                }
-
-                                @Override
-                                public void onFailure(String error) {
-                                    Toast.makeText(context, "Failed to unlike post: " + error, Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                        } else {
-                            // Like the post
-                            firestoreHelper.likePost(post.getPostId(), userId, username, new FirebaseFirestoreHelper.FirestoreCallback() {
-                                @Override
-                                public void onSuccess() {
-                                    Toast.makeText(context, "Post liked", Toast.LENGTH_SHORT).show();
-                                    // Update UI
-                                    ivLike.setImageResource(R.drawable.ic_like_filled);
-                                    btnLike.setText("Unlike");
-                                    // Update likes count
-                                    int currentLikes = post.getLikesCount();
-                                    tvLikesCount.setText((currentLikes + 1) + " likes");
-                                }
-
-                                @Override
-                                public void onFailure(String error) {
-                                    Toast.makeText(context, "Failed to like post: " + error, Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(String error) {
-                        Toast.makeText(context, "Error checking like status: " + error, Toast.LENGTH_SHORT).show();
-                    }
-                });
+            // Like/Unlike click listener
+            ivLike.setOnClickListener(v -> {
+                toggleLike(post, currentUserId);
             });
 
-            btnComment.setOnClickListener(v -> showCommentsDialog(post));
+            // Double-tap to like
+            setupDoubleTapToLike(post, currentUserId);
+
+            // --- COMMENT LOGIC ---
+            // This now launches the new CommentsActivity
+            View.OnClickListener commentClickListener = v -> {
+                Intent intent = new Intent(context, CommentsActivity.class);
+                intent.putExtra("POST_ID", post.getPostId());
+                context.startActivity(intent);
+            };
+
+            ivComment.setOnClickListener(commentClickListener);
+            tvViewAllComments.setOnClickListener(commentClickListener);
         }
 
-        private void showCommentsDialog(Post post) {
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle("Comments");
+        private void toggleLike(Post post, String currentUserId) {
+            String username = authHelper.getCurrentUser().getEmail(); // Or ideally, username
 
-            // Create a layout for comments
-            LinearLayout layout = new LinearLayout(context);
-            layout.setOrientation(LinearLayout.VERTICAL);
-
-            // Add existing comments
-            if (post.getComments() != null && !post.getComments().isEmpty()) {
-                for (Comment comment : post.getComments()) {
-                    TextView commentView = new TextView(context);
-                    commentView.setText(comment.getUsername() + ": " + comment.getText());
-                    commentView.setPadding(16, 8, 16, 8);
-                    layout.addView(commentView);
+            firestoreHelper.checkIfUserLikedPost(post.getPostId(), currentUserId, new FirebaseFirestoreHelper.FirestoreDataCallback<Boolean>() {
+                @Override
+                public void onSuccess(Boolean isLiked) {
+                    if (isLiked) {
+                        // UNLIKE the post
+                        firestoreHelper.unlikePost(post.getPostId(), currentUserId, new FirebaseFirestoreHelper.FirestoreCallback() {
+                            @Override
+                            public void onSuccess() {
+                                ivLike.setImageResource(R.drawable.ic_like_empty);
+                                // Update likes count in UI
+                                post.setLikesCount(post.getLikesCount() - 1);
+                                tvLikesCount.setText(post.getLikesCount() + " likes");
+                            }
+                            @Override
+                            public void onFailure(String error) {
+                                Toast.makeText(context, "Failed to unlike: " + error, Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    } else {
+                        // LIKE the post
+                        firestoreHelper.likePost(post.getPostId(), currentUserId, username, new FirebaseFirestoreHelper.FirestoreCallback() {
+                            @Override
+                            public void onSuccess() {
+                                ivLike.setImageResource(R.drawable.ic_like_filled);
+                                // Update likes count in UI
+                                post.setLikesCount(post.getLikesCount() + 1);
+                                tvLikesCount.setText(post.getLikesCount() + " likes");
+                            }
+                            @Override
+                            public void onFailure(String error) {
+                                Toast.makeText(context, "Failed to like: " + error, Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
                 }
-            } else {
-                TextView noCommentsView = new TextView(context);
-                noCommentsView.setText("No comments yet");
-                noCommentsView.setPadding(16, 8, 16, 8);
-                layout.addView(noCommentsView);
-            }
+                @Override
+                public void onFailure(String error) {
+                    Toast.makeText(context, "Error: " + error, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
 
-            // Add input field for new comment
-            EditText etNewComment = new EditText(context);
-            etNewComment.setHint("Add a comment...");
-            layout.addView(etNewComment);
-
-            builder.setView(layout);
-
-            builder.setPositiveButton("Add Comment", (dialog, which) -> {
-                String commentText = etNewComment.getText().toString().trim();
-                if (!commentText.isEmpty()) {
-                    String userId = authHelper.getCurrentUser().getUid();
+        private void setupDoubleTapToLike(Post post, String currentUserId) {
+            GestureDetector gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public boolean onDoubleTap(MotionEvent e) {
+                    // Only "like" on double-tap, don't "unlike"
                     String username = authHelper.getCurrentUser().getEmail();
-                    
-                    // Check for spam before adding comment
-                    SpamDetectionHelper spamHelper = SpamDetectionHelper.getInstance();
-                    if (!spamHelper.checkSpamAndRecordComment(userId, context)) {
-                        // Spam detected - user will be logged out automatically
-                        return;
-                    }
-                    
-                    // Show remaining comments warning if close to limit
-                    int remainingComments = 5 - spamHelper.getUserCommentCount(userId);
-                    if (remainingComments <= 2 && remainingComments > 0) {
-                        Toast.makeText(context, 
-                            "⚠️ Warning: " + remainingComments + " comments remaining in 20 seconds", 
-                            Toast.LENGTH_SHORT).show();
-                    }
-                    
-                    firestoreHelper.addComment(post.getPostId(), userId, username, commentText, new FirebaseFirestoreHelper.FirestoreCallback() {
+                    firestoreHelper.likePost(post.getPostId(), currentUserId, username, new FirebaseFirestoreHelper.FirestoreCallback() {
                         @Override
                         public void onSuccess() {
-                            Toast.makeText(context, "Comment added", Toast.LENGTH_SHORT).show();
-                            // Update comments count
-                            int currentComments = post.getCommentsCount();
-                            tvCommentsCount.setText((currentComments + 1) + " comments");
+                            ivLike.setImageResource(R.drawable.ic_like_filled);
+                            post.setLikesCount(post.getLikesCount() + 1);
+                            tvLikesCount.setText(post.getLikesCount() + " likes");
+                            // TODO: Add a heart animation on the image
                         }
-
                         @Override
                         public void onFailure(String error) {
-                            Toast.makeText(context, "Failed to add comment: " + error, Toast.LENGTH_SHORT).show();
+                            // Fail silently, maybe it was already liked
                         }
                     });
+                    return super.onDoubleTap(e);
                 }
             });
 
-            builder.setNegativeButton("Close", null);
-            builder.show();
+            ivPostImage.setOnTouchListener((v, event) -> {
+                gestureDetector.onTouchEvent(event);
+                return true; // Consume the event
+            });
         }
+
+        // The showCommentsDialog() method has been completely removed.
     }
 }

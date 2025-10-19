@@ -1,42 +1,36 @@
 package com.example.instagram_project;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
+import android.view.MenuItem;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.fragment.app.Fragment;
 
-import com.example.instagram_project.adapters.PostAdapter;
 import com.example.instagram_project.models.Post;
 import com.example.instagram_project.utils.FirebaseAuthHelper;
 import com.example.instagram_project.utils.FirebaseFirestoreHelper;
 import com.example.instagram_project.utils.SpamDetectionHelper;
-
-import java.util.ArrayList;
-import java.util.List;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.navigation.NavigationBarView;
 
 public class HomeActivity extends AppCompatActivity {
 
-    private RecyclerView recyclerViewPosts;
-    private PostAdapter postAdapter;
-    private List<Post> posts;
     private FirebaseAuthHelper authHelper;
     private FirebaseFirestoreHelper firestoreHelper;
-    private Button btnLogout, btnCreatePost;
     private TextView tvWelcome;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
+
 
         authHelper = new FirebaseAuthHelper(this);
         firestoreHelper = new FirebaseFirestoreHelper(this);
@@ -47,76 +41,77 @@ public class HomeActivity extends AppCompatActivity {
             return;
         }
 
-        initializeViews();
-        setupRecyclerView();
-        loadPosts();
-        setupClickListeners();
-    }
-
-    private void initializeViews() {
-        recyclerViewPosts = findViewById(R.id.recyclerViewPosts);
-        btnLogout = findViewById(R.id.btnLogout);
-        btnCreatePost = findViewById(R.id.btnCreatePost);
         tvWelcome = findViewById(R.id.tvWelcome);
-        
-        String welcomeText = "Welcome, " + authHelper.getCurrentUser().getEmail();
-        tvWelcome.setText(welcomeText);
+        // You can set the "Instagram" text here if you want
+        // tvWelcome.setText("Instagram");
+
+        BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+
+        // This line connects to your BottomNavigationView
+        bottomNav.setOnItemSelectedListener(navListener);
+
+        // Load the home fragment by default
+        getSupportFragmentManager().beginTransaction().replace(
+                R.id.fragment_container, new HomeFragment()).commit();
+    }
+    // ADD THIS METHOD to HomeActivity.java
+    public void navigateToHome() {
+        // Find the bottom navigation bar and select the home tab
+        BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        bottomNav.setSelectedItemId(R.id.navigation_home);
+
+        // Switch the fragment back to HomeFragment
+        getSupportFragmentManager().beginTransaction().replace(
+                R.id.fragment_container, new HomeFragment()).commit();
     }
 
-    private void setupRecyclerView() {
-        posts = new ArrayList<>();
-        postAdapter = new PostAdapter(posts, this, authHelper, firestoreHelper);
-        recyclerViewPosts.setLayoutManager(new LinearLayoutManager(this));
-        recyclerViewPosts.setAdapter(postAdapter);
+    // This listener handles the clicks on your navigation bar
+    private NavigationBarView.OnItemSelectedListener navListener =
+            new NavigationBarView.OnItemSelectedListener() {
+                @Override
+                public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+                    Fragment selectedFragment = null;
+                    int itemId = item.getItemId();
+
+                    if (itemId == R.id.navigation_home) {
+                        selectedFragment = new HomeFragment();
+                    }   else if (itemId == R.id.navigation_add_post) {
+                    // Launch the new CreatePostActivity
+                    Intent intent = new Intent(HomeActivity.this, CreatePostActivity.class);
+                    startActivity(intent);
+                    return false; // Don't select the "Post" tab
+
+                }else if (itemId == R.id.navigation_profile) {
+                        // Show the new ProfileFragment
+                        selectedFragment = new ProfileFragment();
+                    }
+
+                    if (selectedFragment != null) {
+                        getSupportFragmentManager().beginTransaction().replace(
+                                R.id.fragment_container, selectedFragment).commit();
+                    }
+                    return true;
+                }
+            };
+
+    private void logoutUser() {
+        // Clear spam history for this user before logout
+        String userId = authHelper.getCurrentUser().getUid();
+        SpamDetectionHelper.getInstance().clearUserHistory(userId);
+
+        authHelper.logout();
+        startActivity(new Intent(HomeActivity.this, MainActivity.class));
+        finish();
     }
 
-    private void loadPosts() {
-        firestoreHelper.getAllPosts(new FirebaseFirestoreHelper.FirestoreListCallback<Post>() {
-            @Override
-            public void onSuccess(List<Post> postList) {
-                posts.clear();
-                posts.addAll(postList);
-                postAdapter.notifyDataSetChanged();
-            }
-
-            @Override
-            public void onFailure(String error) {
-                Toast.makeText(HomeActivity.this, "Failed to load posts: " + error, Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-
-    private void setupClickListeners() {
-        btnLogout.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Clear spam history for this user before logout
-                String userId = authHelper.getCurrentUser().getUid();
-                SpamDetectionHelper.getInstance().clearUserHistory(userId);
-                
-                authHelper.logout();
-                startActivity(new Intent(HomeActivity.this, MainActivity.class));
-                finish();
-            }
-        });
-
-        btnCreatePost.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showCreatePostDialog();
-            }
-        });
-    }
-
+    // This code stays in HomeActivity
     private void showCreatePostDialog() {
-        // Create a simple dialog for creating posts
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Create New Post");
 
-        // Create input fields
         final EditText etCaption = new EditText(this);
         etCaption.setHint("Enter caption...");
-        
+
         final EditText etImageUrl = new EditText(this);
         etImageUrl.setHint("Enter image URL (placeholder)");
 
@@ -130,11 +125,11 @@ public class HomeActivity extends AppCompatActivity {
         builder.setPositiveButton("Post", (dialog, which) -> {
             String caption = etCaption.getText().toString().trim();
             String imageUrl = etImageUrl.getText().toString().trim();
-            
+
             if (imageUrl.isEmpty()) {
                 imageUrl = "https://via.placeholder.com/400x400?text=Post+Image";
             }
-            
+
             if (!caption.isEmpty()) {
                 createPost(caption, imageUrl);
             } else {
@@ -150,14 +145,16 @@ public class HomeActivity extends AppCompatActivity {
         String postId = firestoreHelper.generateDocumentId("posts");
         String userId = authHelper.getCurrentUser().getUid();
         String username = authHelper.getCurrentUser().getEmail(); // Using email as username for now
-        
+
         Post post = new Post(postId, userId, username, imageUrl, caption);
-        
+
         firestoreHelper.createPost(post, new FirebaseFirestoreHelper.FirestoreCallback() {
             @Override
             public void onSuccess() {
                 Toast.makeText(HomeActivity.this, "Post created successfully!", Toast.LENGTH_SHORT).show();
-                loadPosts(); // Refresh the posts list
+                // Refresh the posts list by reloading the fragment
+                getSupportFragmentManager().beginTransaction().replace(
+                        R.id.fragment_container, new HomeFragment()).commit();
             }
 
             @Override

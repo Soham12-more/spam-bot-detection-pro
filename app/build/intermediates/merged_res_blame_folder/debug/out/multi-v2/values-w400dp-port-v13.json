@@ -4,7 +4,7 @@
             "outputFile": "com.example.instagram_project.app-mergeDebugResources-35:/values-w400dp-port-v13/values-w400dp-port-v13.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\Administrator\\.gradle\\caches\\transforms-3\\c784ff51b8edc5602cda1b4d025b67da\\transformed\\material-1.10.0\\res\\values-w400dp-port-v13\\values-w400dp-port-v13.xml",
+                    "source": "C:\\Users\\soham more\\.gradle\\caches\\transforms-3\\c784ff51b8edc5602cda1b4d025b67da\\transformed\\material-1.10.0\\res\\values-w400dp-port-v13\\values-w400dp-port-v13.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9",
                         "startColumns": "4,4,4,4,4,4,4,4",

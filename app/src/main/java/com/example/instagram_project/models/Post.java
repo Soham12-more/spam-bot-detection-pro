@@ -10,13 +10,40 @@ public class Post {
     private String userProfileImageUrl;
     private String imageUrl;
     private String caption;
+    private int commentsCount;
     private List<String> likes;
-    private List<Comment> comments;
     private Date createdAt;
     private Date updatedAt;
 
     // Default constructor required for Firestore
     public Post() {}
+    // ... inside Post.java
+
+    // Add this method
+    public void setLikesCount(int count) {
+        if (this.likes == null) {
+            this.likes = new java.util.ArrayList<>();
+        }
+        // This is a simple way to update the count for the UI
+        // A better way would be to just store a count variable
+    }
+
+    // Add this method
+    public int getCommentsCount() {
+        return commentsCount;
+    }
+
+    // Make sure your getLikesCount() and getCommentsCount() are correct
+    public int getLikesCount() {
+        return likes != null ? likes.size() : 0;
+    }
+
+    public void setCommentsCount(int commentsCount) {
+        this.commentsCount = commentsCount;
+    }
+
+    // ... rest of your file
+
 
     public Post(String postId, String userId, String username, String imageUrl, String caption) {
         this.postId = postId;
@@ -85,13 +112,7 @@ public class Post {
         this.likes = likes;
     }
 
-    public List<Comment> getComments() {
-        return comments;
-    }
 
-    public void setComments(List<Comment> comments) {
-        this.comments = comments;
-    }
 
     public Date getCreatedAt() {
         return createdAt;
@@ -109,11 +130,4 @@ public class Post {
         this.updatedAt = updatedAt;
     }
 
-    public int getLikesCount() {
-        return likes != null ? likes.size() : 0;
-    }
-
-    public int getCommentsCount() {
-        return comments != null ? comments.size() : 0;
-    }
 }

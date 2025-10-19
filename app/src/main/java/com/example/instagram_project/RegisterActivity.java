@@ -16,7 +16,7 @@ import com.google.firebase.auth.FirebaseUser;
 
 public class RegisterActivity extends AppCompatActivity {
 
-    private EditText etEmail, etPassword, etUsername, etFullName;
+    private EditText etEmail, etPassword, etUsername, etConfirmPassword;
     private Button btnRegister;
     private ProgressBar progressBar;
     private FirebaseAuthHelper authHelper;
@@ -31,8 +31,8 @@ public class RegisterActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.etEmail);
         etPassword = findViewById(R.id.etPassword);
         etUsername = findViewById(R.id.etUsername);
-        etFullName = findViewById(R.id.etFullName);
-        btnRegister = findViewById(R.id.btnRegister);
+        etConfirmPassword = findViewById(R.id.etConfirmPassword);
+        btnRegister = findViewById(R.id.btnSignUp);
         progressBar = findViewById(R.id.progressBar);
 
         btnRegister.setOnClickListener(new View.OnClickListener() {
@@ -47,7 +47,7 @@ public class RegisterActivity extends AppCompatActivity {
         String email = etEmail.getText().toString().trim();
         String password = etPassword.getText().toString().trim();
         String username = etUsername.getText().toString().trim();
-        String fullName = etFullName.getText().toString().trim();
+        String ConfirmPassword = etConfirmPassword.getText().toString().trim();
 
         if (TextUtils.isEmpty(email)) {
             etEmail.setError("Email is required");
@@ -69,15 +69,19 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        if (TextUtils.isEmpty(fullName)) {
-            etFullName.setError("Full name is required");
+        if (TextUtils.isEmpty(ConfirmPassword)) {
+            etConfirmPassword.setError("Please confirm your password");
             return;
+        }
+        if (!password.equals(ConfirmPassword)) {
+            etConfirmPassword.setError("Passwords do not match");
+            return; // Stop the process if they don't match
         }
 
         progressBar.setVisibility(View.VISIBLE);
         btnRegister.setEnabled(false);
 
-        authHelper.registerUser(email, password, username, fullName, new FirebaseAuthHelper.AuthCallback() {
+        authHelper.registerUser(email, password, username, ConfirmPassword, new FirebaseAuthHelper.AuthCallback() {
             @Override
             public void onSuccess(FirebaseUser user) {
                 progressBar.setVisibility(View.GONE);

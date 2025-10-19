@@ -49,6 +49,12 @@
             android:name="com.example.instagram_project.HomeActivity"
             android:exported="false" />
         <activity
+            android:name="com.example.instagram_project.CommentsActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.example.instagram_project.CreatePostActivity"
+            android:exported="false" />
+        <activity
             android:name="com.google.firebase.auth.internal.GenericIdpActivity"
             android:excludeFromRecents="true"
             android:exported="true"
